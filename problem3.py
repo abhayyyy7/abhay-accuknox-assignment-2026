@@ -14,6 +14,12 @@ CREATE TABLE IF NOT EXISTS users (
 )
 """)
 
+# Prevent duplicate email addresses
+cursor.execute("""
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email
+ON users(email)
+""")
+
 # Read CSV file
 with open("users.csv", "r", newline="", encoding="utf-8") as file:
 
@@ -25,18 +31,16 @@ with open("users.csv", "r", newline="", encoding="utf-8") as file:
         email = row["email"]
 
         cursor.execute("""
-        INSERT INTO users (name, email)
+        INSERT OR IGNORE INTO users (name, email)
         VALUES (?, ?)
         """, (name, email))
 
-# Save changes
 connection.commit()
 
 print("User data successfully inserted into SQLite!")
 
 # Display stored records
 cursor.execute("SELECT * FROM users")
-
 records = cursor.fetchall()
 
 print("\nUsers stored in database:")
@@ -45,3 +49,4 @@ for record in records:
     print(record)
 
 connection.close()
+     
