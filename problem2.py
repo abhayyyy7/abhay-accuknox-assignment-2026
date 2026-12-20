@@ -1,43 +1,57 @@
 import requests
 import matplotlib.pyplot as plt
 
-# API URL
 API_URL = "http://localhost:8000/api/students"
 
-# Fetch student data from API
-response = requests.get(API_URL)
-
-if response.status_code == 200:
+try:
+    # Fetch student data
+    response = requests.get(API_URL, timeout=10)
+    response.raise_for_status()
 
     students = response.json()
 
-    names = [student["name"] for student in students]
-    scores = [student["score"] for student in students]
+    if not students:
+        print("No student data available.")
+    else:
+        # Validate student data
+        for student in students:
+            if "name" not in student or "score" not in student:
+                raise ValueError("Invalid student data.")
 
-    # Calculate average
-    average_score = sum(scores) / len(scores)
+            if not isinstance(student["score"], (int, float)):
+                raise ValueError("Student score must be numeric.")
 
-    print("Student Scores:")
+        names = [student["name"] for student in students]
+        scores = [student["score"] for student in students]
 
-    for student in students:
-        print(student["name"], ":", student["score"])
+        # Calculate average
+        average_score = sum(scores) / len(scores)
 
-    print("\nAverage Score:", average_score)
+        print("Student Scores:")
 
-    # Generate bar chart
-    plt.bar(names, scores)
-    plt.xlabel("Students")
-    plt.ylabel("Test Scores")
-    plt.title("Student Test Score Analysis")
+        for student in students:
+            print(student["name"], ":", student["score"])
 
-    plt.axhline(
-        y=average_score,
-        linestyle="--",
-        label=f"Average: {average_score:.2f}"
-    )
+        print("\nAverage Score:", round(average_score, 2))
 
-    plt.legend()
-    plt.show()
+        # Generate bar chart
+        plt.bar(names, scores)
+        plt.xlabel("Students")
+        plt.ylabel("Test Scores")
+        plt.title("Student Test Score Analysis")
 
-else:
-    print("API request failed:", response.status_code)
+        plt.axhline(
+            y=average_score,
+            linestyle="--",
+            label=f"Average: {average_score:.2f}"
+        )
+
+        plt.legend()
+        plt.tight_layout()
+        plt.show()
+
+except requests.exceptions.RequestException as error:
+    print("API error:", error)
+
+except (ValueError, KeyError) as error:
+    print("Data validation error:", error)
