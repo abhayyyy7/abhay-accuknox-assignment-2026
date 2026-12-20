@@ -1,34 +1,23 @@
 import requests
 import sqlite3
 
-# STEP 1: Fetch data from API
 API_URL = "https://openlibrary.org/search.json?q=python&limit=10"
 
-response = requests.get(API_URL)
-
-if response.status_code == 200:
+try:
+    # Fetch books from API
+    response = requests.get(API_URL, timeout=15)
+    response.raise_for_status()
 
     data = response.json()
-    books = data["docs"]
+    books = data.get("docs", [])
 
     print("Books fetched successfully!")
 
-    # STEP 2: Display books
-    for book in books:
-        title = book.get("title", "Unknown")
-        authors = book.get("author_name", ["Unknown"])
-        year = book.get("first_publish_year", "Unknown")
-
-        print("Title:", title)
-        print("Author:", ", ".join(authors))
-        print("Publication Year:", year)
-        print("-" * 40)
-
-    # STEP 3: DATABASE CODE GOES HERE
-
+    # Connect to SQLite
     connection = sqlite3.connect("books.db")
     cursor = connection.cursor()
 
+    # Create books table
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS books (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -38,6 +27,13 @@ if response.status_code == 200:
     )
     """)
 
+    # Prevent duplicate books
+    cursor.execute("""
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_books
+    ON books(title, author, publication_year)
+    """)
+
+    # Insert books
     for book in books:
         title = book.get("title", "Unknown")
         authors = book.get("author_name", ["Unknown"])
@@ -45,23 +41,29 @@ if response.status_code == 200:
         year = book.get("first_publish_year")
 
         cursor.execute("""
-        INSERT INTO books (title, author, publication_year)
+        INSERT OR IGNORE INTO books
+        (title, author, publication_year)
         VALUES (?, ?, ?)
         """, (title, author, year))
 
     connection.commit()
 
-    print("\nBooks successfully stored in SQLite database!")
-
-    # STEP 4: Retrieve records
+    # Display stored books
     cursor.execute("SELECT * FROM books")
-
     records = cursor.fetchall()
+
+    print("\nBooks stored in database:")
 
     for record in records:
         print(record)
 
     connection.close()
 
-else:
-    print("API request failed:", response.status_code)
+except requests.exceptions.RequestException as error:
+    print("API error:", error)
+
+except sqlite3.Error as error:
+    print("Database error:", error)
+
+except (ValueError, KeyError) as error:
+    print("Data processing error:", error)
